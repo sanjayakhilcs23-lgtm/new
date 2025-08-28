@@ -1,5 +1,6 @@
 const express = require("express");
 const mongoose = require("mongoose");
+const jwt = require("jsonwebtoken");
 const app = express();
 
 app.use(express.json());
@@ -16,7 +17,32 @@ const studentSchema = new mongoose.Schema({
 })
 const Student = mongoose.model("Student", studentSchema);
 
-app.post('/insert', async (req, res) => {
+app.post('/insert', verifytoken, insertdata);
+
+app.post('/login', (req, res) => {
+    let {username, password} = req.body;
+    if(username == "admin" && password == "admin@123") {
+        let token = jwt.sign({username}, "SECRETKEY", {
+            expiresIn : '1h'
+        });
+        res.send(token);
+    }
+});
+
+function verifytoken(req, res, next) {
+    let token = req.body.token;
+        if(!token) return res.send("No token provided");
+        jwt.verify(token, "SECRETKEY", (err, decoded) => {
+            if(err) {
+                console.log(err);
+                return res.send("Invalid token");
+            }
+            console.log(decoded);
+            next();
+        });
+}
+
+async function insertdata(req, res) {
     const { name, age, department, roll_no } = req.body;
     const newStudent = new Student({ name, age, department, roll_no });
     try {
@@ -24,8 +50,9 @@ app.post('/insert', async (req, res) => {
         res.status(201).send("Student inserted");
     } catch (error) {
         res.status(400).send("Error inserting student");
-    }
-})
+    } 
+}
+
 
 app.get('/getAllStudent', async (req, res) => {
     try {
@@ -53,55 +80,76 @@ app.get('/getStudentByRollNo', async (req, res) => {
     }
 })
 
-app.delete('/deleteStudentByRollNo',async(req,res) =>{
-    const {roll_no} = req.body;
-    try{
-        const deleteStudent = await Student.findOneAndDelete({roll_no});
-        console.log(deleteStudent,roll_no);
+app.delete('/deleteStudentByRollNo', async (req, res) => {
+    const { roll_no } = req.body;
+    try {
+        const deleteStudent = await Student.findOneAndDelete({ roll_no });
+        console.log(deleteStudent, roll_no);
 
-        if(deleteStudent){
+        if (deleteStudent) {
             res.send("Student deleted");
         }
-        else{
+        else {
             res.status(404).send("Student Not Found");
         }
     }
-    catch(error){
+    catch (error) {
         res.send("Error in deleting student");
     }
 })
 
-app.get('/getStudentbyParams/:roll_no',async(req,res) =>{
-    try{
-        const {roll_no} = req.params;
-        const data = await Student.findOne({roll_no});
-    
-        if(data){
+app.get('/getStudentbyParams/:roll_no', async (req, res) => {
+    try {
+        const { roll_no } = req.params;
+        const data = await Student.findOne({ roll_no });
+
+        if (data) {
             res.send(data);
         }
-        else{
+        else {
             res.status(404).send("Student Not Found");
         }
     }
-    catch(error){
+    catch (error) {
         res.send("Error Fetching students");
     }
 })
 
-app.get('/getStudentbyQuery',async(req,res) =>{
-    try{
-        const {roll_no} = req.query;
-        const data = await Student.findOne({roll_no});
-    
-        if(data){
+app.get('/getStudentbyQuery', async (req, res) => {
+    try {
+        const { roll_no } = req.query;
+        const data = await Student.findOne({ roll_no });
+
+        if (data) {
             res.send(data);
         }
-        else{
+        else {
             res.status(404).send("Student Not Found");
         }
     }
-    catch(error){
+    catch (error) {
         res.send("Error Fetching students");
     }
 })
+
+app.put('/updateStudent', async (req, res) => {
+    const { roll_no, name, age, department } = req.body;
+    try {
+        const updateStudent = await Student.findOneAndUpdate(
+            { roll_no },
+            { name, age, department },
+            { new: true }
+        );
+        if (updateStudent) {
+            res.send("Student updated");
+        }
+        else {
+            res.status(404).send("Student Not Found");
+        }
+    } catch (error) {
+        res.status(400).send("Error inserting student");
+    }
+});
+
+
 app.listen(3000);
